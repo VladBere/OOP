@@ -2,10 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace SportApp;
 
-// Клас "Спортсмен" (Lab-2: інкапсуляція, властивості)
+// Клас "Спортсмен" (Lab-3: конструктори, перевантаження)
 public class Athlete
 {
-    // ---------- константи обмежень (NEW in Lab-2) ----------
+    // ---------- константи обмежень ----------
     public const int MinNameLength = 2;
     public const int MaxNameLength = 20;
     public const double MinWeight = 30.0;
@@ -15,13 +15,50 @@ public class Athlete
     public const int MaxEnergy = 100;
     public static readonly DateTime MinBirthDate = new DateTime(1950, 1, 1);
 
-    // ---------- закриті поля (Lab-2: усі поля private) ----------
+    // ---------- закриті поля (усі поля private) ----------
     private string name;
     private DateTime birthDate;
     private SportType sport;
     private double weight;
     private int medals;
     private bool isProfessional;
+
+    // ---------- конструктори (NEW in Lab-3) ----------
+
+    // 1) Конструктор без параметрів: значення за замовчуванням,
+    //    реальні дані задаються ініціалізатором об'єкта: new Athlete { Name = ..., ... }
+    public Athlete()
+    {
+        name = "No Name";
+        birthDate = new DateTime(2000, 1, 1);
+        sport = SportType.Football;
+        weight = 70.0;
+        medals = 0;
+        isProfessional = false;
+    }
+
+    // 2) Ім'я + вид спорту (викликає інший конструктор цього класу)
+    public Athlete(string name, SportType sport)
+        : this(name, new DateTime(2000, 1, 1), sport)
+    {
+    }
+
+    // 3) Ім'я + дата народження + вид спорту (викликає повний конструктор)
+    public Athlete(string name, DateTime birthDate, SportType sport)
+        : this(name, birthDate, sport, 70.0, 0, false)
+    {
+    }
+
+    // 4) Повний конструктор: усі характеристики, перевірки — через властивості
+    public Athlete(string name, DateTime birthDate, SportType sport, double weight, int medals, bool isProfessional)
+    {
+        Name = name;
+        BirthDate = birthDate;
+        Sport = sport;
+        Weight = weight;
+        Medals = medals;
+        IsProfessional = isProfessional;
+    }
 
     // ---------- властивості з перевірками в секції set ----------
 
@@ -98,14 +135,14 @@ public class Athlete
         set { isProfessional = value; }
     }
 
-    // ---------- автовластивість зі значенням за замовчуванням (NEW in Lab-2) ----------
+    // ---------- автовластивість зі значенням за замовчуванням ----------
     public string Country { get; set; } = "Ukraine";
 
-    // ---------- властивості з різним рівнем доступу get / set (NEW in Lab-2) ----------
+    // ---------- властивості з різним рівнем доступу get / set ----------
     public int Energy { get; private set; } = MaxEnergy;
     public int TrainingHours { get; private set; } = 0;
 
-    // ---------- обчислювальні властивості (NEW in Lab-2) ----------
+    // ---------- обчислювальні властивості ----------
     public int Age
     {
         get
@@ -134,18 +171,42 @@ public class Athlete
 
     // ---------- загальнодоступні методи (поведінка) ----------
 
-    // Тренування: кожна година витрачає 10 одиниць енергії
+    // Тренування — перевантажені версії (NEW in Lab-3)
+
+    // Train(): одна година звичайного тренування
+    public bool Train()
+    {
+        return Train(1);
+    }
+
+    // Train(hours): кожна година витрачає 10 одиниць енергії
     public bool Train(int hours)
     {
+        return Train(hours, 1);
+    }
+
+    // Train(hours, intensity): інтенсивність 1..3 множить і витрати енергії, і зараховані години
+    public bool Train(int hours, int intensity)
+    {
         CheckHours(hours, 1, 10);
-        int cost = CalculateTrainingCost(hours);
+        if (intensity < 1 || intensity > 3)
+            throw new ArgumentOutOfRangeException(nameof(intensity), "Error: intensity must be from 1 to 3!");
+        int cost = CalculateTrainingCost(hours) * intensity;
         if (Energy < cost) return false;
         ChangeEnergy(-cost);
-        TrainingHours += hours;
+        TrainingHours += hours * intensity;
         return true;
     }
 
-    // Відпочинок: кожна година відновлює 15 одиниць енергії
+    // Відпочинок — перевантажені версії (NEW in Lab-3)
+
+    // Rest(): повноцінний сон 8 годин
+    public void Rest()
+    {
+        Rest(8);
+    }
+
+    // Rest(hours): кожна година відновлює 15 одиниць енергії
     public void Rest(int hours)
     {
         CheckHours(hours, 1, 24);
@@ -173,7 +234,17 @@ public class Athlete
         return false;
     }
 
-    // ---------- закриті методи (NEW in Lab-2) ----------
+    // Змагання з іншим спортсменом (перевантажена версія, NEW in Lab-3)
+    public bool Compete(Athlete opponent)
+    {
+        if (opponent == null)
+            throw new ArgumentNullException(nameof(opponent), "Error: opponent can't be null!");
+        if (ReferenceEquals(opponent, this))
+            throw new ArgumentException("Error: athlete can't compete with himself!", nameof(opponent));
+        return Compete(opponent.Rating);
+    }
+
+    // ---------- закриті методи ----------
 
     private bool IsLatinName(string value)
     {
