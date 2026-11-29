@@ -1,7 +1,7 @@
 using System.Globalization;
 using SportApp;
 
-// ================== Lab-2. Інкапсуляція, властивості ==================
+// ================== Lab-3. Конструктори, перевантаження (overloading) ==================
 // Перевірки обмежень перенесено з Program.cs у секції set властивостей класу Athlete.
 // Основна програма лише зчитує дані, присвоює їх властивостям і обробляє exceptions.
 
@@ -70,27 +70,27 @@ string ErrorText(Exception ex)
     return ex.Message;
 }
 
-// Повторює введення, доки присвоєння властивості не пройде без exception
-void ReadProperty(string prompt, Action<string> assign)
+// Зчитує рядок і перетворює його на значення; повторює введення при FormatException
+T ReadValue<T>(string prompt, Func<string, T> parse)
 {
     while (true)
     {
         Console.Write($"{prompt} ---> ");
-        string input = Console.ReadLine() ?? "";
         try
         {
-            assign(input.Trim());  // set
-            return;
+            return parse(Console.ReadLine()?.Trim() ?? "");
         }
         catch (FormatException ex)
         {
             Console.WriteLine(ex.Message);
         }
-        catch (ArgumentException ex)
-        {
-            Console.WriteLine(ErrorText(ex));
-        }
     }
+}
+
+string ReadText(string prompt)
+{
+    Console.Write($"{prompt} ---> ");
+    return Console.ReadLine()?.Trim() ?? "";
 }
 
 // ---------- перетворення рядка у значення (перевірка формату) ----------
@@ -197,19 +197,80 @@ void AddAthlete()
     Console.WriteLine($"Athlete {athlete.Name} is added ({count} of {capacity}).");
 }
 
+// Ручне введення: спочатку зчитуються значення (перевірка формату),
+// потім об'єкт створюється випадково обраним конструктором.
+// Якщо властивість згенерувала exception — повторно вводиться саме те значення (ParamName).
 Athlete CreateManually()
 {
-    Athlete a = new Athlete();
-    ReadProperty($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)", s => a.Name = s);
-    ReadProperty("Enter birth date (dd.MM.yyyy)", s => a.BirthDate = ParseDate(s));
+    string name = ReadText($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)");
+    DateTime birthDate = ReadValue("Enter birth date (dd.MM.yyyy)", ParseDate);
     Console.WriteLine("Sports: " + SportList());
-    ReadProperty("Enter sport (number or name)", s => a.Sport = ParseSport(s));
-    ReadProperty($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})", s => a.Weight = ParseDouble(s));
-    ReadProperty($"Enter number of medals (0..{Athlete.MaxMedals})", s => a.Medals = ParseInt(s));
-    ReadProperty("Is professional? (y/n)", s => a.IsProfessional = ParseYesNo(s));
-    Console.Write($"Enter country (Enter - keep default '{a.Country}') ---> ");
+    SportType sport = ReadValue("Enter sport (number or name)", ParseSport);
+    double weight = ReadValue($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})", ParseDouble);
+    int medals = ReadValue($"Enter number of medals (0..{Athlete.MaxMedals})", ParseInt);
+    bool isPro = ReadValue("Is professional? (y/n)", ParseYesNo);
+    Console.Write("Enter country (Enter - keep default 'Ukraine') ---> ");
     string country = Console.ReadLine()?.Trim();
-    if (!string.IsNullOrEmpty(country)) a.Country = country;
+
+    while (true)
+    {
+        try
+        {
+            Athlete a = CreateWithRandomConstructor(name, birthDate, sport, weight, medals, isPro);
+            if (!string.IsNullOrEmpty(country)) a.Country = country;
+            return a;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ErrorText(ex) + " Please re-enter this value.");
+            switch (ex.ParamName)
+            {
+                case nameof(Athlete.Name):
+                    name = ReadText($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)");
+                    break;
+                case nameof(Athlete.BirthDate):
+                    birthDate = ReadValue("Enter birth date (dd.MM.yyyy)", ParseDate);
+                    break;
+                case nameof(Athlete.Sport):
+                    Console.WriteLine("Sports: " + SportList());
+                    sport = ReadValue("Enter sport (number or name)", ParseSport);
+                    break;
+                case nameof(Athlete.Weight):
+                    weight = ReadValue($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})", ParseDouble);
+                    break;
+                case nameof(Athlete.Medals):
+                    medals = ReadValue($"Enter number of medals (0..{Athlete.MaxMedals})", ParseInt);
+                    break;
+                default:
+                    throw;
+            }
+        }
+    }
+}
+
+// Створення об'єкта випадково обраним конструктором (NEW in Lab-3)
+Athlete CreateWithRandomConstructor(string name, DateTime birthDate, SportType sport, double weight, int medals, bool isPro)
+{
+    Athlete a;
+    switch (random.Next(4))
+    {
+        case 0:
+            a = new Athlete { Name = name, BirthDate = birthDate, Sport = sport, Weight = weight, Medals = medals, IsProfessional = isPro };
+            Console.WriteLine("Constructor used: Athlete() + object initializer.");
+            break;
+        case 1:
+            a = new Athlete(name, sport) { BirthDate = birthDate, Weight = weight, Medals = medals, IsProfessional = isPro };
+            Console.WriteLine("Constructor used: Athlete(name, sport) + object initializer.");
+            break;
+        case 2:
+            a = new Athlete(name, birthDate, sport) { Weight = weight, Medals = medals, IsProfessional = isPro };
+            Console.WriteLine("Constructor used: Athlete(name, birthDate, sport) + object initializer.");
+            break;
+        default:
+            a = new Athlete(name, birthDate, sport, weight, medals, isPro);
+            Console.WriteLine("Constructor used: Athlete(name, birthDate, sport, weight, medals, isProfessional).");
+            break;
+    }
     return a;
 }
 
@@ -224,15 +285,10 @@ Athlete CreateRandomly()
         ("Yaroslava Mahuchikh", SportType.Athletics), ("Bohdan Bondarenko", SportType.Athletics)
     };
     var sample = samples[random.Next(samples.Length)];
-    Athlete a = new Athlete();
-    a.Name = sample.Name;
-    a.BirthDate = new DateTime(random.Next(1975, 2010), random.Next(1, 13), random.Next(1, 29));
-    a.Sport = sample.Sport;
-    a.Weight = 50 + random.NextDouble() * 60;
-    a.Medals = random.Next(0, 31);
-    a.IsProfessional = random.Next(2) == 1;
     Console.WriteLine("Athlete is generated automatically.");
-    return a;
+    return CreateWithRandomConstructor(sample.Name,
+        new DateTime(random.Next(1975, 2010), random.Next(1, 13), random.Next(1, 29)),
+        sample.Sport, 50 + random.NextDouble() * 60, random.Next(0, 31), random.Next(2) == 1);
 }
 
 // ======================= 2. SHOW =======================
@@ -346,12 +402,15 @@ void DemonstrateBehavior()
     {
         Console.WriteLine();
         Console.WriteLine($"--- Behavior of {a.Name} (energy {a.Energy}, hours {a.TrainingHours}, medals {a.Medals}) ---");
-        Console.WriteLine("1 - Train(hours)");
-        Console.WriteLine("2 - Rest(hours)");
-        Console.WriteLine("3 - CanCompete()");
-        Console.WriteLine("4 - Compete(opponentRating)");
-        Console.WriteLine("5 - Computed properties: Age, Category, Rating");
-        Console.WriteLine("6 - Change weight (property with checks)");
+        Console.WriteLine("1 - Train()                     [overload: 1 hour]");
+        Console.WriteLine("2 - Train(hours)");
+        Console.WriteLine("3 - Train(hours, intensity)     [overload: intensity 1..3]");
+        Console.WriteLine("4 - Rest()                      [overload: 8 hours]");
+        Console.WriteLine("5 - Rest(hours)");
+        Console.WriteLine("6 - CanCompete()");
+        Console.WriteLine("7 - Compete(opponentRating)");
+        Console.WriteLine("8 - Compete(Athlete opponent)   [overload]");
+        Console.WriteLine("9 - Computed properties: Age, Category, Rating");
         Console.WriteLine("0 - Back to main menu");
         Console.Write("Your choice ---> ");
         string choice = Console.ReadLine()?.Trim();
@@ -360,43 +419,60 @@ void DemonstrateBehavior()
             switch (choice)
             {
                 case "1":
-                    Console.Write("Training hours (1..10) ---> ");
-                    int hours = ParseInt(Console.ReadLine()?.Trim() ?? "");
-                    if (a.Train(hours))
-                        Console.WriteLine($"Training is done. Energy = {a.Energy}, total hours = {a.TrainingHours}.");
-                    else
-                        Console.WriteLine($"Not enough energy for {hours} h of training (energy = {a.Energy}). Have a rest!");
+                    PrintTraining(a.Train(), a, 1);
                     break;
                 case "2":
+                    Console.Write("Training hours (1..10) ---> ");
+                    int hours = ParseInt(Console.ReadLine()?.Trim() ?? "");
+                    PrintTraining(a.Train(hours), a, hours);
+                    break;
+                case "3":
+                    Console.Write("Training hours (1..10) ---> ");
+                    int h = ParseInt(Console.ReadLine()?.Trim() ?? "");
+                    Console.Write("Intensity (1..3) ---> ");
+                    int intensity = ParseInt(Console.ReadLine()?.Trim() ?? "");
+                    PrintTraining(a.Train(h, intensity), a, h);
+                    break;
+                case "4":
+                    a.Rest();
+                    Console.WriteLine($"Athlete has slept 8 hours. Energy = {a.Energy}.");
+                    break;
+                case "5":
                     Console.Write("Rest hours (1..24) ---> ");
                     int restHours = ParseInt(Console.ReadLine()?.Trim() ?? "");
                     a.Rest(restHours);
                     Console.WriteLine($"Athlete has rested. Energy = {a.Energy}.");
                     break;
-                case "3":
+                case "6":
                     Console.WriteLine(a.CanCompete() ? "Athlete is ready to compete." : "Athlete is too tired to compete.");
                     break;
-                case "4":
+                case "7":
                     if (!a.CanCompete())
                     {
                         Console.WriteLine("Athlete is too tired to compete (energy < 30).");
                         break;
                     }
                     Console.Write("Opponent rating ---> ");
-                    int opponent = ParseInt(Console.ReadLine()?.Trim() ?? "");
-                    int rating = a.Rating;
-                    bool win = a.Compete(opponent);
-                    Console.WriteLine(win
-                        ? $"VICTORY! Rating {rating} > {opponent}. Medals = {a.Medals}."
-                        : $"Defeat. Rating {rating} <= {opponent}. Medals = {a.Medals}.");
+                    int opponentRating = ParseInt(Console.ReadLine()?.Trim() ?? "");
+                    PrintCompetition(a, opponentRating, a.Rating, a.Compete(opponentRating));
                     break;
-                case "5":
+                case "8":
+                    if (!a.CanCompete())
+                    {
+                        Console.WriteLine("Athlete is too tired to compete (energy < 30).");
+                        break;
+                    }
+                    ShowAll();
+                    int opponentNumber = ReadInt("Opponent number", 1, count);
+                    Athlete opponent = athletes[opponentNumber - 1];
+                    int ratingBefore = a.Rating;
+                    int opponentRatingValue = opponent.Rating;
+                    bool result = a.Compete(opponent);
+                    Console.WriteLine($"{a.Name} vs {opponent.Name}:");
+                    PrintCompetition(a, opponentRatingValue, ratingBefore, result);
+                    break;
+                case "9":
                     Console.WriteLine($"Age = {a.Age}, Category = {a.Category}, Rating = {a.Rating}");
-                    break;
-                case "6":
-                    Console.Write($"New weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight}) ---> ");
-                    a.Weight = ParseDouble(Console.ReadLine()?.Trim() ?? "");
-                    Console.WriteLine($"Weight is changed: {a.Weight} kg.");
                     break;
                 case "0":
                     back = true;
@@ -465,6 +541,21 @@ void DeleteAthlete()
     {
         Console.WriteLine("Unknown delete type.");
     }
+}
+
+void PrintTraining(bool done, Athlete a, int hours)
+{
+    if (done)
+        Console.WriteLine($"Training is done. Energy = {a.Energy}, total hours = {a.TrainingHours}.");
+    else
+        Console.WriteLine($"Not enough energy for {hours} h of training (energy = {a.Energy}). Have a rest!");
+}
+
+void PrintCompetition(Athlete a, int opponentRating, int rating, bool win)
+{
+    Console.WriteLine(win
+        ? $"VICTORY! Rating {rating} > {opponentRating}. Medals = {a.Medals}."
+        : $"Defeat. Rating {rating} <= {opponentRating}. Medals = {a.Medals}.");
 }
 
 void RemoveAt(int index)
