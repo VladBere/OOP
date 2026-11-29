@@ -1,8 +1,9 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace SportApp;
 
-// Клас "Спортсмен" (Lab-3: конструктори, перевантаження)
+// Клас "Спортсмен" (Lab-4: статичні поля, властивості, методи)
 public class Athlete
 {
     // ---------- константи обмежень ----------
@@ -11,11 +12,39 @@ public class Athlete
     public const double MinWeight = 30.0;
     public const double MaxWeight = 200.0;
     public const int MaxMedals = 500;
-    public const int MinAge = 10;
     public const int MaxEnergy = 100;
+    public const char Separator = ';';                       // роздільник для ToString / Parse
     public static readonly DateTime MinBirthDate = new DateTime(1950, 1, 1);
 
-    // ---------- закриті поля (усі поля private) ----------
+    // ---------- статичні закриті поля (NEW in Lab-4) ----------
+    private static int counter;      // кількість коректно створених об'єктів
+    private static int minAge;       // мінімальний вік для реєстрації в клубі
+
+    // ---------- статичні властивості (NEW in Lab-4) ----------
+    public static int Counter
+    {
+        get { return counter; }
+    }
+
+    public static int MinAge
+    {
+        get { return minAge; }
+        set
+        {
+            if (value < 5 || value > 18)
+                throw new ArgumentOutOfRangeException(nameof(MinAge), "Error: minimal age must be from 5 to 18!");
+            minAge = value;
+        }
+    }
+
+    // ---------- статичний конструктор (NEW in Lab-4) ----------
+    static Athlete()
+    {
+        counter = 0;
+        MinAge = 10;
+    }
+
+    // ---------- закриті поля ----------
     private string name;
     private DateTime birthDate;
     private SportType sport;
@@ -23,7 +52,7 @@ public class Athlete
     private int medals;
     private bool isProfessional;
 
-    // ---------- конструктори (NEW in Lab-3) ----------
+    // ---------- конструктори ----------
 
     // 1) Конструктор без параметрів: значення за замовчуванням,
     //    реальні дані задаються ініціалізатором об'єкта: new Athlete { Name = ..., ... }
@@ -35,6 +64,7 @@ public class Athlete
         weight = 70.0;
         medals = 0;
         isProfessional = false;
+        counter++;
     }
 
     // 2) Ім'я + вид спорту (викликає інший конструктор цього класу)
@@ -49,7 +79,8 @@ public class Athlete
     {
     }
 
-    // 4) Повний конструктор: усі характеристики, перевірки — через властивості
+    // 4) Повний конструктор: усі характеристики, перевірки — через властивості.
+    //    Лічильник збільшується лише після успішного присвоєння всіх значень.
     public Athlete(string name, DateTime birthDate, SportType sport, double weight, int medals, bool isProfessional)
     {
         Name = name;
@@ -58,73 +89,57 @@ public class Athlete
         Weight = weight;
         Medals = medals;
         IsProfessional = isProfessional;
+        counter++;
     }
 
-    // ---------- властивості з перевірками в секції set ----------
+    // ---------- властивості (перевірки винесено у статичні методи Validate...) ----------
 
-    // Ім'я: 2..20 символів, лише латинські літери (слова через пробіл або дефіс)
     public string Name
     {
         get { return name; }
         set
         {
-            if (string.IsNullOrWhiteSpace(value))
-                throw new ArgumentNullException(nameof(Name), "Error: name can't be null or empty!");
-            value = value.Trim();
-            if (value.Length < MinNameLength || value.Length > MaxNameLength)
-                throw new ArgumentException($"Error: name length must be from {MinNameLength} to {MaxNameLength} characters!", nameof(Name));
-            if (!IsLatinName(value))
-                throw new ArgumentException("Error: name can contain only Latin letters (words separated by space or '-')!", nameof(Name));
-            name = value;
+            ValidateName(value);
+            name = value.Trim();
         }
     }
 
-    // Дата народження: не раніше 01.01.1950, вік не менше 10 років
     public DateTime BirthDate
     {
         get { return birthDate; }
         set
         {
-            DateTime maxDate = DateTime.Today.AddYears(-MinAge);
-            if (value.Date < MinBirthDate || value.Date > maxDate)
-                throw new ArgumentOutOfRangeException(nameof(BirthDate),
-                    $"Error: birth date must be from {MinBirthDate:dd.MM.yyyy} to {maxDate:dd.MM.yyyy} (age {MinAge}+)!");
+            ValidateBirthDate(value);
             birthDate = value.Date;
         }
     }
 
-    // Вид спорту: лише значення з переліку SportType
     public SportType Sport
     {
         get { return sport; }
         set
         {
-            if (!Enum.IsDefined(typeof(SportType), value))
-                throw new ArgumentException("Error: there is no such sport in the list!", nameof(Sport));
+            ValidateSport(value);
             sport = value;
         }
     }
 
-    // Вага: 30..200 кг
     public double Weight
     {
         get { return weight; }
         set
         {
-            if (double.IsNaN(value) || value < MinWeight || value > MaxWeight)
-                throw new ArgumentOutOfRangeException(nameof(Weight), $"Error: weight must be from {MinWeight} to {MaxWeight} kg!");
+            ValidateWeight(value);
             weight = Math.Round(value, 1);
         }
     }
 
-    // Кількість медалей: 0..500
     public int Medals
     {
         get { return medals; }
         set
         {
-            if (value < 0 || value > MaxMedals)
-                throw new ArgumentOutOfRangeException(nameof(Medals), $"Error: number of medals must be from 0 to {MaxMedals}!");
+            ValidateMedals(value);
             medals = value;
         }
     }
@@ -135,14 +150,14 @@ public class Athlete
         set { isProfessional = value; }
     }
 
-    // ---------- автовластивість зі значенням за замовчуванням ----------
+    // автовластивість зі значенням за замовчуванням
     public string Country { get; set; } = "Ukraine";
 
-    // ---------- властивості з різним рівнем доступу get / set ----------
+    // властивості з різним рівнем доступу get / set
     public int Energy { get; private set; } = MaxEnergy;
     public int TrainingHours { get; private set; } = 0;
 
-    // ---------- обчислювальні властивості ----------
+    // обчислювальні властивості
     public int Age
     {
         get
@@ -171,21 +186,16 @@ public class Athlete
 
     // ---------- загальнодоступні методи (поведінка) ----------
 
-    // Тренування — перевантажені версії (NEW in Lab-3)
-
-    // Train(): одна година звичайного тренування
     public bool Train()
     {
         return Train(1);
     }
 
-    // Train(hours): кожна година витрачає 10 одиниць енергії
     public bool Train(int hours)
     {
         return Train(hours, 1);
     }
 
-    // Train(hours, intensity): інтенсивність 1..3 множить і витрати енергії, і зараховані години
     public bool Train(int hours, int intensity)
     {
         CheckHours(hours, 1, 10);
@@ -198,15 +208,11 @@ public class Athlete
         return true;
     }
 
-    // Відпочинок — перевантажені версії (NEW in Lab-3)
-
-    // Rest(): повноцінний сон 8 годин
     public void Rest()
     {
         Rest(8);
     }
 
-    // Rest(hours): кожна година відновлює 15 одиниць енергії
     public void Rest(int hours)
     {
         CheckHours(hours, 1, 24);
@@ -218,7 +224,6 @@ public class Athlete
         return Energy >= 30;
     }
 
-    // Змагання: перемога, якщо рейтинг більший за рейтинг суперника (+1 медаль)
     public bool Compete(int opponentRating)
     {
         if (opponentRating < 0)
@@ -234,7 +239,6 @@ public class Athlete
         return false;
     }
 
-    // Змагання з іншим спортсменом (перевантажена версія, NEW in Lab-3)
     public bool Compete(Athlete opponent)
     {
         if (opponent == null)
@@ -244,12 +248,125 @@ public class Athlete
         return Compete(opponent.Rating);
     }
 
-    // ---------- закриті методи ----------
-
-    private bool IsLatinName(string value)
+    // ---------- ToString (NEW in Lab-4) ----------
+    // Формат: Name;dd.MM.yyyy;Sport;Weight;Medals;IsProfessional;Country
+    public override string ToString()
     {
-        return Regex.IsMatch(value, @"^[A-Za-z]+([ \-][A-Za-z]+)*$");
+        return string.Join(Separator,
+            Name,
+            BirthDate.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+            Sport,
+            Weight.ToString(CultureInfo.InvariantCulture),
+            Medals,
+            IsProfessional,
+            Country);
     }
+
+    // ---------- статичні методи (NEW in Lab-4) ----------
+
+    // Перетворення рядка у формат ToString() на об'єкт Athlete
+    public static Athlete Parse(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s))
+            throw new ArgumentNullException(nameof(s), "Error: string can't be null or empty!");
+
+        string[] parts = s.Split(Separator);
+        if (parts.Length != 7)
+            throw new FormatException($"Error: string must contain 7 values separated by '{Separator}', but contains {parts.Length}!");
+        for (int i = 0; i < parts.Length; i++) parts[i] = parts[i].Trim();
+
+        if (!DateTime.TryParseExact(parts[1], "dd.MM.yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime birthDate))
+            throw new FormatException($"Error: '{parts[1]}' is not a date in format dd.MM.yyyy!");
+        if (!Enum.TryParse(parts[2], true, out SportType sport) || !Enum.IsDefined(sport) || int.TryParse(parts[2], out _))
+            throw new FormatException($"Error: '{parts[2]}' is not a known sport!");
+        if (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out double weight))
+            throw new FormatException($"Error: '{parts[3]}' is not a number (weight)!");
+        if (!int.TryParse(parts[4], out int medals))
+            throw new FormatException($"Error: '{parts[4]}' is not an integer (medals)!");
+        if (!bool.TryParse(parts[5], out bool isPro))
+            throw new FormatException($"Error: '{parts[5]}' is not a boolean value (True/False)!");
+        if (parts[6].Length == 0)
+            throw new FormatException("Error: country can't be empty!");
+
+        // перевірки діапазонів виконуються властивостями в конструкторі (ArgumentException)
+        return new Athlete(parts[0], birthDate, sport, weight, medals, isPro) { Country = parts[6] };
+    }
+
+    // Безпечне перетворення: повертає false замість exception
+    public static bool TryParse(string s, out Athlete obj)
+    {
+        obj = null;
+        try
+        {
+            obj = Parse(s);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    // Чи є спортсмен кандидатом до олімпійської збірної:
+    // професіонал, вік 16..40 років, не менше 10 медалей
+    public static bool IsOlympicCandidate(Athlete athlete)
+    {
+        if (athlete == null)
+            throw new ArgumentNullException(nameof(athlete), "Error: athlete can't be null!");
+        return athlete.IsProfessional && athlete.Age >= 16 && athlete.Age <= 40 && athlete.Medals >= 10;
+    }
+
+    // Повертає сильнішого з двох спортсменів (за рейтингом; при рівності — першого)
+    public static Athlete GetStronger(Athlete first, Athlete second)
+    {
+        if (first == null || second == null)
+            throw new ArgumentNullException(first == null ? nameof(first) : nameof(second), "Error: athlete can't be null!");
+        return second.Rating > first.Rating ? second : first;
+    }
+
+    // Статичні методи перевірки значень (використовуються властивостями та основною програмою)
+    public static void ValidateName(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentNullException(nameof(Name), "Error: name can't be null or empty!");
+        value = value.Trim();
+        if (value.Length < MinNameLength || value.Length > MaxNameLength)
+            throw new ArgumentException($"Error: name length must be from {MinNameLength} to {MaxNameLength} characters!", nameof(Name));
+        if (!Regex.IsMatch(value, @"^[A-Za-z]+([ \-][A-Za-z]+)*$"))
+            throw new ArgumentException("Error: name can contain only Latin letters (words separated by space or '-')!", nameof(Name));
+    }
+
+    public static void ValidateBirthDate(DateTime value)
+    {
+        DateTime maxDate = DateTime.Today.AddYears(-MinAge);
+        if (value.Date < MinBirthDate || value.Date > maxDate)
+            throw new ArgumentOutOfRangeException(nameof(BirthDate),
+                $"Error: birth date must be from {MinBirthDate:dd.MM.yyyy} to {maxDate:dd.MM.yyyy} (age {MinAge}+)!");
+    }
+
+    public static void ValidateSport(SportType value)
+    {
+        if (!Enum.IsDefined(typeof(SportType), value))
+            throw new ArgumentException("Error: there is no such sport in the list!", nameof(Sport));
+    }
+
+    public static void ValidateWeight(double value)
+    {
+        if (double.IsNaN(value) || value < MinWeight || value > MaxWeight)
+            throw new ArgumentOutOfRangeException(nameof(Weight), $"Error: weight must be from {MinWeight} to {MaxWeight} kg!");
+    }
+
+    public static void ValidateMedals(int value)
+    {
+        if (value < 0 || value > MaxMedals)
+            throw new ArgumentOutOfRangeException(nameof(Medals), $"Error: number of medals must be from 0 to {MaxMedals}!");
+    }
+
+    // ---------- закриті методи ----------
 
     private void CheckHours(int hours, int min, int max)
     {
