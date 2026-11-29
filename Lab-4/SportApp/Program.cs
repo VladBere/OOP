@@ -1,7 +1,7 @@
 using System.Globalization;
 using SportApp;
 
-// ================== Lab-3. Конструктори, перевантаження (overloading) ==================
+// ================== Lab-4. Статичні поля, властивості, методи ==================
 // Перевірки обмежень перенесено з Program.cs у секції set властивостей класу Athlete.
 // Основна програма лише зчитує дані, присвоює їх властивостям і обробляє exceptions.
 
@@ -25,6 +25,7 @@ while (!exit)
         case "3": FindAthlete(); break;
         case "4": DemonstrateBehavior(); break;
         case "5": DeleteAthlete(); break;
+        case "6": DemonstrateStatic(); break;
         case "0":
             exit = true;
             Console.WriteLine("Goodbye!");
@@ -46,6 +47,7 @@ void PrintMenu()
     Console.WriteLine("3 - Find athlete");
     Console.WriteLine("4 - Demonstrate behavior");
     Console.WriteLine("5 - Delete athlete");
+    Console.WriteLine("6 - Demonstrate static methods");
     Console.WriteLine("0 - Exit");
     Console.Write("Your choice ---> ");
 }
@@ -84,13 +86,11 @@ T ReadValue<T>(string prompt, Func<string, T> parse)
         {
             Console.WriteLine(ex.Message);
         }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ErrorText(ex));
+        }
     }
-}
-
-string ReadText(string prompt)
-{
-    Console.Write($"{prompt} ---> ");
-    return Console.ReadLine()?.Trim() ?? "";
 }
 
 // ---------- перетворення рядка у значення (перевірка формату) ----------
@@ -180,12 +180,18 @@ void AddAthlete()
 
     Console.WriteLine("1 - Manual input");
     Console.WriteLine("2 - Automatic (random) input");
+    Console.WriteLine("3 - From string (TryParse)");
     Console.Write("Choose mode ---> ");
     string mode = Console.ReadLine()?.Trim();
 
     Athlete athlete;
     if (mode == "1") athlete = CreateManually();
     else if (mode == "2") athlete = CreateRandomly();
+    else if (mode == "3")
+    {
+        athlete = CreateFromString();
+        if (athlete == null) return;
+    }
     else
     {
         Console.WriteLine("Unknown mode. Athlete is not added.");
@@ -197,55 +203,43 @@ void AddAthlete()
     Console.WriteLine($"Athlete {athlete.Name} is added ({count} of {capacity}).");
 }
 
-// Ручне введення: спочатку зчитуються значення (перевірка формату),
-// потім об'єкт створюється випадково обраним конструктором.
-// Якщо властивість згенерувала exception — повторно вводиться саме те значення (ParamName).
+// Ручне введення: кожне значення одразу перевіряється статичним методом Athlete.Validate...
 Athlete CreateManually()
 {
-    string name = ReadText($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)");
-    DateTime birthDate = ReadValue("Enter birth date (dd.MM.yyyy)", ParseDate);
+    string name = ReadValue($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)",
+        v => { Athlete.ValidateName(v); return v; });
+    DateTime birthDate = ReadValue("Enter birth date (dd.MM.yyyy)",
+        v => { DateTime d = ParseDate(v); Athlete.ValidateBirthDate(d); return d; });
     Console.WriteLine("Sports: " + SportList());
-    SportType sport = ReadValue("Enter sport (number or name)", ParseSport);
-    double weight = ReadValue($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})", ParseDouble);
-    int medals = ReadValue($"Enter number of medals (0..{Athlete.MaxMedals})", ParseInt);
+    SportType sport = ReadValue("Enter sport (number or name)",
+        v => { SportType sp = ParseSport(v); Athlete.ValidateSport(sp); return sp; });
+    double weight = ReadValue($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})",
+        v => { double w = ParseDouble(v); Athlete.ValidateWeight(w); return w; });
+    int medals = ReadValue($"Enter number of medals (0..{Athlete.MaxMedals})",
+        v => { int m = ParseInt(v); Athlete.ValidateMedals(m); return m; });
     bool isPro = ReadValue("Is professional? (y/n)", ParseYesNo);
     Console.Write("Enter country (Enter - keep default 'Ukraine') ---> ");
     string country = Console.ReadLine()?.Trim();
 
-    while (true)
+    Athlete a = CreateWithRandomConstructor(name, birthDate, sport, weight, medals, isPro);
+    if (!string.IsNullOrEmpty(country)) a.Country = country;
+    return a;
+}
+
+// Додавання об'єкта з рядка за допомогою Athlete.TryParse (NEW in Lab-4)
+Athlete CreateFromString()
+{
+    Console.WriteLine("Format: Name;dd.MM.yyyy;Sport;Weight;Medals;IsProfessional;Country");
+    Console.WriteLine("Example: Oleksandr Usyk;17.01.1987;Boxing;90.5;12;True;Ukraine");
+    Console.Write("Enter string ---> ");
+    string line = Console.ReadLine();
+    if (Athlete.TryParse(line, out Athlete athlete))
     {
-        try
-        {
-            Athlete a = CreateWithRandomConstructor(name, birthDate, sport, weight, medals, isPro);
-            if (!string.IsNullOrEmpty(country)) a.Country = country;
-            return a;
-        }
-        catch (ArgumentException ex)
-        {
-            Console.WriteLine(ErrorText(ex) + " Please re-enter this value.");
-            switch (ex.ParamName)
-            {
-                case nameof(Athlete.Name):
-                    name = ReadText($"Enter name ({Athlete.MinNameLength}-{Athlete.MaxNameLength} Latin letters)");
-                    break;
-                case nameof(Athlete.BirthDate):
-                    birthDate = ReadValue("Enter birth date (dd.MM.yyyy)", ParseDate);
-                    break;
-                case nameof(Athlete.Sport):
-                    Console.WriteLine("Sports: " + SportList());
-                    sport = ReadValue("Enter sport (number or name)", ParseSport);
-                    break;
-                case nameof(Athlete.Weight):
-                    weight = ReadValue($"Enter weight, kg ({Athlete.MinWeight}..{Athlete.MaxWeight})", ParseDouble);
-                    break;
-                case nameof(Athlete.Medals):
-                    medals = ReadValue($"Enter number of medals (0..{Athlete.MaxMedals})", ParseInt);
-                    break;
-                default:
-                    throw;
-            }
-        }
+        Console.WriteLine("String is successfully converted by Athlete.TryParse().");
+        return athlete;
     }
+    Console.WriteLine("Error: Athlete.TryParse() failed - the string has wrong format or invalid values. Athlete is not added.");
+    return null;
 }
 
 // Створення об'єкта випадково обраним конструктором (NEW in Lab-3)
@@ -298,10 +292,12 @@ void ShowAll()
     if (count == 0)
     {
         Console.WriteLine("The register is empty. There are no athletes to show.");
+        Console.WriteLine($"Athlete objects created (Athlete.Counter): {Athlete.Counter}");
         return;
     }
     Console.WriteLine($"All athletes ({count} of {capacity}):");
     PrintTable(athletes.Take(count).ToArray(), Enumerable.Range(1, count).ToArray());
+    Console.WriteLine($"Athlete objects created (Athlete.Counter): {Athlete.Counter}");
 }
 
 void PrintTable(Athlete[] list, int[] numbers)
@@ -491,6 +487,102 @@ void DemonstrateBehavior()
             Console.WriteLine(ErrorText(ex));
         }
     }
+}
+
+// ======================= 6. STATIC METHODS (NEW in Lab-4) =======================
+
+void DemonstrateStatic()
+{
+    bool back = false;
+    while (!back)
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Static members of class Athlete ---");
+        Console.WriteLine("1 - Athlete.Counter (static property)");
+        Console.WriteLine("2 - Athlete.MinAge (static property: get / set)");
+        Console.WriteLine("3 - Athlete.IsOlympicCandidate(athlete)");
+        Console.WriteLine("4 - Athlete.GetStronger(first, second)");
+        Console.WriteLine("5 - Athlete.Parse(string)");
+        Console.WriteLine("6 - Athlete.TryParse(string, out athlete)");
+        Console.WriteLine("7 - ToString() of all athletes");
+        Console.WriteLine("0 - Back to main menu");
+        Console.Write("Your choice ---> ");
+        string choice = Console.ReadLine()?.Trim();
+        try
+        {
+            switch (choice)
+            {
+                case "1":
+                    Console.WriteLine($"Athlete.Counter = {Athlete.Counter} (objects in register: {count})");
+                    break;
+                case "2":
+                    Console.WriteLine($"Athlete.MinAge = {Athlete.MinAge}");
+                    Console.Write("Enter new minimal age (5..18, Enter - keep) ---> ");
+                    string ageText = Console.ReadLine()?.Trim();
+                    if (!string.IsNullOrEmpty(ageText))
+                    {
+                        Athlete.MinAge = ParseInt(ageText);
+                        Console.WriteLine($"Athlete.MinAge = {Athlete.MinAge}. Now new athletes must be {Athlete.MinAge}+ years old.");
+                    }
+                    break;
+                case "3":
+                    if (!HasAthletes()) break;
+                    ShowAll();
+                    Athlete candidate = athletes[ReadInt("Athlete number", 1, count) - 1];
+                    Console.WriteLine(Athlete.IsOlympicCandidate(candidate)
+                        ? $"{candidate.Name} IS an Olympic candidate."
+                        : $"{candidate.Name} is NOT an Olympic candidate (needs: professional, age 16..40, 10+ medals).");
+                    break;
+                case "4":
+                    if (!HasAthletes()) break;
+                    ShowAll();
+                    Athlete first = athletes[ReadInt("First athlete number", 1, count) - 1];
+                    Athlete second = athletes[ReadInt("Second athlete number", 1, count) - 1];
+                    Athlete stronger = Athlete.GetStronger(first, second);
+                    Console.WriteLine($"{first.Name} (rating {first.Rating}) vs {second.Name} (rating {second.Rating}) -> stronger: {stronger.Name}");
+                    break;
+                case "5":
+                    Console.Write("Enter string for Athlete.Parse ---> ");
+                    Athlete parsed = Athlete.Parse(Console.ReadLine());
+                    Console.WriteLine($"Parse OK: {parsed.Name}, {parsed.Sport}, age {parsed.Age}, rating {parsed.Rating}");
+                    Console.WriteLine($"ToString(): {parsed}");
+                    break;
+                case "6":
+                    Console.Write("Enter string for Athlete.TryParse ---> ");
+                    bool ok = Athlete.TryParse(Console.ReadLine(), out Athlete result);
+                    Console.WriteLine(ok
+                        ? $"TryParse returned True: {result}"
+                        : "TryParse returned False, out athlete = null");
+                    break;
+                case "7":
+                    if (!HasAthletes()) break;
+                    for (int i = 0; i < count; i++)
+                        Console.WriteLine($"{i + 1}. {athletes[i]}");
+                    break;
+                case "0":
+                    back = true;
+                    break;
+                default:
+                    Console.WriteLine("Unknown item.");
+                    break;
+            }
+        }
+        catch (FormatException ex)
+        {
+            Console.WriteLine(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ErrorText(ex));
+        }
+    }
+}
+
+bool HasAthletes()
+{
+    if (count > 0) return true;
+    Console.WriteLine("The register is empty. Add an athlete first.");
+    return false;
 }
 
 // ======================= 5. DELETE =======================
