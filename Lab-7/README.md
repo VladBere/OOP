@@ -23,7 +23,7 @@
 9 - Clear collection           (List.Clear + Athlete.ResetCounter)
 ```
 
-Тест-клас `SerializationTests` + тести з Lab-6: 167 тестів, усі пройдено.
+Тест-клас `SerializationTests` + тести з Lab-6: 169 тестів, усі пройдено.
 
 ## Запуск
 

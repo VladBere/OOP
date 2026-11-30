@@ -243,4 +243,17 @@ public class ProgramTests
         // Assert
         Assert.AreEqual(0, removed);
     }
+
+    // ===================== Перевірка аргументів =====================
+
+    [TestMethod]
+    public void CollectionMethods_NullList_ThrowArgumentNullException()
+    {
+        // Act + Assert
+        Assert.ThrowsException<ArgumentNullException>(() => Program.FindByName(null, "Usyk"));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.GetByNumber(null, 1));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.GetNumber(null, usyk));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.RemoveByNumber(null, 1));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.RemoveBySport(null, SportType.Boxing));
+    }
 }

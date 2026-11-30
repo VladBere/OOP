@@ -364,4 +364,19 @@ public class SerializationTests
         Assert.AreEqual(0, athletes.Count);
         Assert.AreEqual(0, Athlete.Counter);
     }
+
+    [TestMethod]
+    public void FileAndCollectionMethods_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange
+        string path = FilePath("null_args.json");
+
+        // Act + Assert
+        Assert.ThrowsException<ArgumentNullException>(() => Program.SaveToCsv(null, FilePath("x.csv")));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.SaveToJson(null, path));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.SaveToJson(athletes, ""));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.ReadFromJson(null));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.AddLoaded(null, athletes, 10));
+        Assert.ThrowsException<ArgumentNullException>(() => Program.ClearAll(null));
+    }
 }
