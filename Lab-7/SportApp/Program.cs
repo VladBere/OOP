@@ -1,11 +1,11 @@
 using System.Globalization;
+using Newtonsoft.Json;
 
 namespace SportApp;
 
-// ================== Lab-6. Generics. Collections ==================
-// Усі об'єкти зберігаються в колекції List<Athlete>.
-// Додавання / пошук / видалення реалізовано через методи List<T> в окремих public static методах,
-// які не залежать від введення/виведення (Console) і покриваються unit-тестами (ProgramTests).
+// ================== Lab-7. Serialization / Deserialization ==================
+// Колекція List<Athlete> зберігається у файли *.csv (поелементно, через ToString / TryParse)
+// та *.json (уся колекція одразу, Newtonsoft.Json) і зчитується з них.
 
 public static class Program
 {
@@ -15,7 +15,7 @@ public static class Program
 
     public static void Main()
     {
-        Console.WriteLine("=== SPORT CLUB: athletes register (Lab-6) ===");
+        Console.WriteLine("=== SPORT CLUB: athletes register (Lab-7) ===");
         capacity = ReadCapacity();
 
         bool exit = false;
@@ -32,6 +32,9 @@ public static class Program
                 case "4": DemonstrateBehavior(); break;
                 case "5": DeleteAthleteMenu(); break;
                 case "6": DemonstrateStatic(); break;
+                case "7": SaveMenu(); break;
+                case "8": LoadMenu(); break;
+                case "9": ClearMenu(); break;
                 case "0":
                     exit = true;
                     Console.WriteLine("Goodbye!");
@@ -43,7 +46,7 @@ public static class Program
         }
     }
 
-    // ============ МЕТОДИ, НЕЗАЛЕЖНІ ВІД ВВЕДЕННЯ / ВИВЕДЕННЯ (NEW in Lab-6) ============
+    // ============ МЕТОДИ, НЕЗАЛЕЖНІ ВІД ВВЕДЕННЯ / ВИВЕДЕННЯ ============
 
     // Додає спортсмена до колекції, якщо не перевищено максимальну кількість.
     public static bool AddAthlete(List<Athlete> list, Athlete athlete, int maxCount)
@@ -104,6 +107,83 @@ public static class Program
     }
 
 
+    // ============ СЕРІАЛІЗАЦІЯ / ДЕСЕРІАЛІЗАЦІЯ (NEW in Lab-7) ============
+
+    public const string CsvHeader = "Name;BirthDate;Sport;Weight;Medals;IsProfessional;Country";
+
+    // Поелементна csv-серіалізація: заголовок + по одному рядку ToString() на об'єкт.
+    // Повертає кількість збережених об'єктів.
+    public static int SaveToCsv(List<Athlete> list, string path)
+    {
+        if (list == null) throw new ArgumentNullException(nameof(list));
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path), "Error: file name can't be empty!");
+        List<string> lines = new List<string> { CsvHeader };
+        foreach (Athlete item in list)
+            lines.Add(item.ToString());
+        File.WriteAllLines(path, lines);
+        return list.Count;
+    }
+
+    // Поелементна csv-десеріалізація: заголовок пропускається,
+    // до результату додаються лише рядки, що пройшли Athlete.TryParse (інші — пропускаються).
+    public static List<Athlete> ReadFromCsv(string path, out int skipped)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path), "Error: file name can't be empty!");
+        List<Athlete> result = new List<Athlete>();
+        skipped = 0;
+        string[] lines = File.ReadAllLines(path);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (i == 0 && lines[i].Trim() == CsvHeader) continue;     // заголовок
+            if (string.IsNullOrWhiteSpace(lines[i])) continue;        // порожній рядок
+            if (Athlete.TryParse(lines[i], out Athlete athlete))
+                result.Add(athlete);
+            else
+                skipped++;
+        }
+        return result;
+    }
+
+    // json-серіалізація всієї колекції одразу
+    public static int SaveToJson(List<Athlete> list, string path)
+    {
+        if (list == null) throw new ArgumentNullException(nameof(list));
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path), "Error: file name can't be empty!");
+        string json = JsonConvert.SerializeObject(list, Formatting.Indented);
+        File.WriteAllText(path, json);
+        return list.Count;
+    }
+
+    // json-десеріалізація всієї колекції одразу
+    public static List<Athlete> ReadFromJson(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentNullException(nameof(path), "Error: file name can't be empty!");
+        string json = File.ReadAllText(path);
+        List<Athlete> result = JsonConvert.DeserializeObject<List<Athlete>>(json);
+        return result ?? new List<Athlete>();
+    }
+
+    // Додає зчитані об'єкти до колекції (не більше maxCount). Повертає кількість доданих.
+    public static int AddLoaded(List<Athlete> list, List<Athlete> loaded, int maxCount)
+    {
+        if (list == null) throw new ArgumentNullException(nameof(list));
+        if (loaded == null) throw new ArgumentNullException(nameof(loaded));
+        int free = Math.Max(0, maxCount - list.Count);
+        List<Athlete> toAdd = loaded.Take(free).ToList();
+        list.AddRange(toAdd);
+        return toAdd.Count;
+    }
+
+    // Очищення колекції та статичного лічильника. Повертає кількість видалених об'єктів.
+    public static int ClearAll(List<Athlete> list)
+    {
+        if (list == null) throw new ArgumentNullException(nameof(list));
+        int removed = list.Count;
+        list.Clear();
+        Athlete.ResetCounter();
+        return removed;
+    }
+
     // ======================= MENU =======================
 
     private static void PrintMenu()
@@ -116,6 +196,9 @@ public static class Program
         Console.WriteLine("4 - Demonstrate behavior");
         Console.WriteLine("5 - Delete athlete");
         Console.WriteLine("6 - Demonstrate static methods");
+        Console.WriteLine("7 - Save collection to file");
+        Console.WriteLine("8 - Load collection from file");
+        Console.WriteLine("9 - Clear collection");
         Console.WriteLine("0 - Exit");
         Console.Write("Your choice ---> ");
     }
@@ -692,4 +775,99 @@ public static class Program
             : $"Defeat. Rating {rating} <= {opponentRating}. Medals = {a.Medals}.");
     }
 
+    // ======================= 7-9. FILES (NEW in Lab-7) =======================
+
+    private static string ReadFileName(string extension)
+    {
+        Console.Write($"Enter file name (*{extension}) ---> ");
+        string path = Console.ReadLine()?.Trim() ?? "";
+        if (path.Length > 0 && !path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            path += extension;
+        return path;
+    }
+
+    private static void SaveMenu()
+    {
+        if (athletes.Count == 0)
+        {
+            Console.WriteLine("The collection is empty. Nothing to save.");
+            return;
+        }
+        Console.WriteLine("1 - Save to *.csv");
+        Console.WriteLine("2 - Save to *.json");
+        Console.Write("Your choice ---> ");
+        string choice = Console.ReadLine()?.Trim();
+        try
+        {
+            if (choice == "1")
+            {
+                string path = ReadFileName(".csv");
+                int saved = SaveToCsv(athletes, path);
+                Console.WriteLine($"Saved {saved} athletes. Check out the CSV file at: {Path.GetFullPath(path)}");
+            }
+            else if (choice == "2")
+            {
+                string path = ReadFileName(".json");
+                int saved = SaveToJson(athletes, path);
+                Console.WriteLine($"Saved {saved} athletes. Check out the JSON file at: {Path.GetFullPath(path)}");
+            }
+            else
+            {
+                Console.WriteLine("Unknown item.");
+            }
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+        {
+            Console.WriteLine($"Saving error: {ErrorText(ex)}");
+        }
+    }
+
+    private static void LoadMenu()
+    {
+        Console.WriteLine("1 - Load from *.csv");
+        Console.WriteLine("2 - Load from *.json");
+        Console.Write("Your choice ---> ");
+        string choice = Console.ReadLine()?.Trim();
+        try
+        {
+            List<Athlete> loaded;
+            int skipped = 0;
+            if (choice == "1")
+            {
+                loaded = ReadFromCsv(ReadFileName(".csv"), out skipped);
+            }
+            else if (choice == "2")
+            {
+                loaded = ReadFromJson(ReadFileName(".json"));
+            }
+            else
+            {
+                Console.WriteLine("Unknown item.");
+                return;
+            }
+
+            int added = AddLoaded(athletes, loaded, capacity);
+            Console.WriteLine($"Deserialized athletes: {loaded.Count}" + (choice == "1" ? $", skipped invalid lines: {skipped}" : "") + ".");
+            Console.WriteLine($"Added to the collection: {added}" +
+                              (added < loaded.Count ? $" (not added because of the limit N = {capacity}: {loaded.Count - added})" : "") + ".");
+        }
+        catch (FileNotFoundException)
+        {
+            Console.WriteLine("Reading error: file is not found.");
+        }
+        catch (JsonException ex)
+        {
+            Console.WriteLine($"Reading JSON file error: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+        {
+            Console.WriteLine($"Reading error: {ErrorText(ex)}");
+        }
+    }
+
+    private static void ClearMenu()
+    {
+        int removed = ClearAll(athletes);
+        Console.WriteLine($"The collection is cleared. Removed athletes: {removed}. Athlete.Counter = {Athlete.Counter}.");
+    }
 }
