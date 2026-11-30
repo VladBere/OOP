@@ -727,11 +727,23 @@ public class AthleteTests
     }
 
     [TestMethod]
-    [ExpectedException(typeof(ArgumentNullException))]
-    public void GetStronger_Null_ThrowsArgumentNullException()
+    public void GetStronger_SecondNull_ThrowsWithParamNameSecond()
     {
         // Act
-        Athlete.GetStronger(athlete, null);
+        var ex = Assert.ThrowsException<ArgumentNullException>(() => Athlete.GetStronger(athlete, null));
+
+        // Assert
+        Assert.AreEqual("second", ex.ParamName);
+    }
+
+    [TestMethod]
+    public void GetStronger_FirstNull_ThrowsWithParamNameFirst()
+    {
+        // Act
+        var ex = Assert.ThrowsException<ArgumentNullException>(() => Athlete.GetStronger(null, athlete));
+
+        // Assert
+        Assert.AreEqual("first", ex.ParamName);
     }
 
     [TestMethod]
