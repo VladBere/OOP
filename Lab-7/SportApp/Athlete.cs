@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 
 namespace SportApp;
 
-// Клас "Спортсмен" (Lab-6: об'єкти зберігаються в колекції List<Athlete>)
+// Клас "Спортсмен" (Lab-7: серіалізація / десеріалізація)
+// OptIn: у JSON потрапляють лише властивості, позначені [JsonProperty] (головні характеристики)
+[JsonObject(MemberSerialization.OptIn)]
 public class Athlete
 {
     // ---------- константи обмежень ----------
@@ -24,6 +28,12 @@ public class Athlete
     public static int Counter
     {
         get { return counter; }
+    }
+
+    // Обнулення лічильника при очищенні колекції (NEW in Lab-7)
+    public static void ResetCounter()
+    {
+        counter = 0;
     }
 
     public static int MinAge
@@ -94,6 +104,7 @@ public class Athlete
 
     // ---------- властивості (перевірки винесено у статичні методи Validate...) ----------
 
+    [JsonProperty("full_name")]
     public string Name
     {
         get { return name; }
@@ -104,6 +115,7 @@ public class Athlete
         }
     }
 
+    [JsonProperty("date_of_birth")]
     public DateTime BirthDate
     {
         get { return birthDate; }
@@ -114,6 +126,8 @@ public class Athlete
         }
     }
 
+    [JsonProperty("discipline")]
+    [JsonConverter(typeof(StringEnumConverter))]
     public SportType Sport
     {
         get { return sport; }
@@ -124,6 +138,7 @@ public class Athlete
         }
     }
 
+    [JsonProperty("weight_kg")]
     public double Weight
     {
         get { return weight; }
@@ -134,6 +149,7 @@ public class Athlete
         }
     }
 
+    [JsonProperty("medals_count")]
     public int Medals
     {
         get { return medals; }
@@ -144,6 +160,7 @@ public class Athlete
         }
     }
 
+    [JsonProperty("is_pro")]
     public bool IsProfessional
     {
         get { return isProfessional; }
