@@ -9,10 +9,17 @@
 | Робота | Тема | Папка |
 |---|---|---|
 | Lab-1 | Класи, об'єкти | [Lab-1](Lab-1) |
+| Lab-2 | Інкапсуляція, властивості | [Lab-2](Lab-2) |
+| Lab-3 | Конструктори, перевантаження (overloading) | [Lab-3](Lab-3) |
+| Lab-4 | Статичні поля, властивості, методи | [Lab-4](Lab-4) |
+| Lab-5 | Модульне тестування (MSTest) | [Lab-5](Lab-5) |
+| Lab-6 | Generics. Collections | [Lab-6](Lab-6) |
+| Lab-7 | Serialization / Deserialization (CSV, JSON) | [Lab-7](Lab-7) |
 
 ## Як запустити
 
 ```bash
-cd Lab-1
-dotnet run --project SportApp
+cd Lab-N
+dotnet run --project SportApp   # запуск програми
+dotnet test                     # unit-тести (Lab-5 – Lab-7)
 ```
