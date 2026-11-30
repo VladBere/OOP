@@ -284,6 +284,21 @@ public class SerializationTests
     }
 
     [TestMethod]
+    public void ReadFromJson_InvalidValue_DoesNotIncrementCounter()
+    {
+        // Arrange
+        string path = FilePath("bad_counter.json");
+        File.WriteAllText(path, "[ { \"full_name\": \"Tom Smith\", \"weight_kg\": 500 } ]");
+        int before = Athlete.Counter;
+
+        // Act
+        try { Program.ReadFromJson(path); } catch (JsonException) { }
+
+        // Assert
+        Assert.AreEqual(before, Athlete.Counter);
+    }
+
+    [TestMethod]
     [ExpectedException(typeof(FileNotFoundException))]
     public void ReadFromJson_MissingFile_ThrowsFileNotFoundException()
     {

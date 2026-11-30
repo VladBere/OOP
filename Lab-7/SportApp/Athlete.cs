@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -66,7 +67,15 @@ public class Athlete
 
     // 1) Конструктор без параметрів: значення за замовчуванням,
     //    реальні дані задаються ініціалізатором об'єкта: new Athlete { Name = ..., ... }
-    public Athlete()
+    public Athlete() : this(deserialization: false)
+    {
+        counter++;
+    }
+
+    // Конструктор для десеріалізації JSON (NEW in Lab-7): задає значення за замовчуванням і НЕ змінює лічильник.
+    // Лічильник збільшується в OnDeserialized — лише якщо всі властивості пройшли перевірки.
+    [JsonConstructor]
+    private Athlete(bool deserialization)
     {
         name = "No Name";
         birthDate = new DateTime(2000, 1, 1);
@@ -74,6 +83,11 @@ public class Athlete
         weight = 70.0;
         medals = 0;
         isProfessional = false;
+    }
+
+    [OnDeserialized]
+    private void OnDeserialized(StreamingContext context)
+    {
         counter++;
     }
 
