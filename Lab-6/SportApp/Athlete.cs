@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace SportApp;
 
-// Клас "Спортсмен" (Lab-5: клас, що покривається unit-тестами)
+// Клас "Спортсмен" (Lab-6: об'єкти зберігаються в колекції List<Athlete>)
 public class Athlete
 {
     // ---------- константи обмежень ----------
