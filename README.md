@@ -19,7 +19,11 @@
 | [Lab-6](Lab-6) | Generics. Collections | `List<Athlete>`, методи Add/Find/Remove на основі `List<T>`, незалежні від консолі, тест-клас `ProgramTests` | 141 |
 | [Lab-7](Lab-7) | Serialization / Deserialization | збереження та зчитування колекції у `*.csv` (з пропуском «битих» рядків) і `*.json` (Newtonsoft.Json), пункти меню 7–9 | 169 |
 
-Опис кожної роботи, перелік змін і команди запуску — у файлі `README.md` відповідної папки.
+## Проєкт
+
+| Частина | Тема | Що реалізовано | Unit-тести |
+|---|---|---|---|
+| [Project-A](Project-A) | Відношення між класами (комп'ютерний клуб) | діаграма класів (асоціація, агрегація, композиція, реалізація), каркас із заглушками `NotImplementedException`, unit-тести за TDD | 120 (усі Failed — очікувано) |
 
 ## Структура репозиторію
 
@@ -38,10 +42,12 @@ Lab-N/
 Потрібен [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```bash
-cd Lab-N
+cd Lab-N            # або Project-A
 dotnet run --project SportApp   # запуск програми
 dotnet test                     # unit-тести (Lab-5 – Lab-7)
 dotnet test --collect:"XPlat Code Coverage"   # тести з покриттям коду
 ```
+
+Опис кожної роботи, перелік змін і команди запуску — у файлі `README.md` відповідної папки.
 
 Використані пакети: MSTest 3.6.4, Microsoft.NET.Test.Sdk 17.11.1, coverlet.collector 6.0.2, Newtonsoft.Json 13.0.3 (Lab-7).
